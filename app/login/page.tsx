@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Eye, EyeOff, ArrowRight, AlertCircle, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { loginUser } from "@/app/firebase/loginService";
+import { homeForRole } from "@/app/firebase/learnerAuthService";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -65,11 +66,7 @@ export default function LoginPage() {
             title: "Welcome back!",
             description: "You have successfully signed in.",
           });
-          router.push(
-            result.role === "admin" || result.role === "super_admin"
-              ? "/admin/dashboard"
-              : "/tutor/dashboard",
-          );
+          router.push(homeForRole(result.role));
           break;
       }
 

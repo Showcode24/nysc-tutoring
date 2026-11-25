@@ -16,7 +16,7 @@ import { auth, db } from "./firebase";
 export interface LoginResponse {
   success: boolean;
   user?: User;
-  role?: "tutor" | "admin" | "super_admin";
+  role?: "tutor" | "learner" | "admin" | "super_admin";
   /** True when no user document exists for this email — checked before
    *  Firebase Auth is ever called. Check this before `!success`. */
   accountNotFound?: boolean;
@@ -134,6 +134,7 @@ export async function loginUser(
 
     const role = userData?.userType as
       | "tutor"
+      | "learner"
       | "admin"
       | "super_admin"
       | undefined;
