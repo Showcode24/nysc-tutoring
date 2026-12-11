@@ -6,6 +6,7 @@ import {
 } from "firebase/auth";
 import { doc, getDoc, setDoc, Timestamp } from "firebase/firestore";
 import { auth, db } from "./firebase";
+import { sendVerificationEmail } from "./verificationEmail";
 
 // Learners (parents / students) are lighter-weight accounts than tutors:
 // no multi-step profile, no documents, no admin approval. They're stored
@@ -56,7 +57,7 @@ export async function registerLearner(data: {
   fullName: string;
   email: string;
   password: string;
-}): Promise<{ success: boolean; message: string }> {
+}): Promise<{ success: boolean; emailSent?: boolean; message: string }> {
   try {
     const { user } = await createUserWithEmailAndPassword(
       auth,
@@ -84,29 +85,19 @@ export async function registerLearner(data: {
       updatedAt: Timestamp.now(),
     });
 
-    try {
-      const res = await fetch("/api/send-verification", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: data.email }),
-      });
-      if (!res.ok) {
-        console.error(
-          "[learnerAuth] Verification email failed:",
-          await res.json().catch(() => ({})),
-        );
-      }
-    } catch (err) {
-      // Non-blocking — the user can request a resend from /verify-email.
-      console.error("[learnerAuth] Verification email error:", err);
-    }
+    const emailResult = await sendVerificationEmail(data.email, {
+      user,
+      returnPath: "/get-started",
+    });
 
     await auth.signOut();
 
     return {
       success: true,
-      message:
-        "Account created! Check your inbox to verify your email before logging in.",
+      emailSent: emailResult.success,
+      message: emailResult.success
+        ? "Account created! Check your inbox to verify your email before logging in."
+        : "Account created, but we couldn't send the verification email. Log in to resend it.",
     };
   } catch (error: any) {
     console.error("[learnerAuth] Register error:", error?.code, error?.message);

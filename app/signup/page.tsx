@@ -97,6 +97,14 @@ export default function SignUpPage() {
     });
 
     if (result.success) {
+      if (result.emailSent === false) {
+        toast({
+          title: "Verification email not sent",
+          description:
+            "Your account was created. Use the resend link on the next screen.",
+          variant: "destructive",
+        });
+      }
       // ✅ Show the verify-your-email screen instead of redirecting
       setRegisteredEmail(formData.email);
       setVerificationSent(true);
@@ -171,19 +179,12 @@ export default function SignUpPage() {
 
             <p className="text-xs text-muted-foreground">
               Didn't receive it? Check your spam folder, or{" "}
-              <button
-                onClick={() => {
-                  setVerificationSent(false);
-                  setFormData({
-                    email: registeredEmail,
-                    password: "",
-                    confirmPassword: "",
-                  });
-                }}
+              <Link
+                href={`/verify-email?email=${encodeURIComponent(registeredEmail)}`}
                 className="text-primary hover:underline font-medium"
               >
-                try signing up again
-              </button>
+                resend the verification email
+              </Link>
               .
             </p>
 

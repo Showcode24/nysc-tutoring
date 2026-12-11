@@ -5,8 +5,8 @@ export default function VerifyEmailPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex items-center justify-center min-h-screen bg-gray-100">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <div className="flex min-h-dvh items-center justify-center bg-cream">
+          <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-terracotta"></div>
         </div>
       }
     >

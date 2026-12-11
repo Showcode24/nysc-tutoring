@@ -5,6 +5,7 @@ import {
   GoogleAuthProvider,
 } from "firebase/auth";
 import { doc, setDoc, Timestamp, getDoc } from "firebase/firestore";
+import { sendVerificationEmail } from "./verificationEmail";
 
 interface SignUpData {
   email: string;
@@ -54,27 +55,12 @@ export async function signUpWithEmail(data: SignUpData) {
 
     const user = userCredential.user;
 
-    // 2️⃣ Send verification email via Resend (non-blocking)
-    try {
-      const res = await fetch("/api/send-verification", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: data.email }),
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        console.error("[signupService] Verification email failed:", err);
-      } else {
-        console.log("[signupService] Verification email sent to:", user.email);
-      }
-    } catch (emailError: any) {
-      // Non-blocking — account is created, user can request a resend later
-      console.error(
-        "[signupService] Verification email error (non-blocking):",
-        emailError,
-      );
-    }
+    // 2️⃣ Send verification email (branded, with Firebase fallback).
+    // Must happen before signOut below — the fallback needs the user.
+    const emailResult = await sendVerificationEmail(data.email, {
+      user,
+      returnPath: "/login",
+    });
 
     // 3️⃣ Create user document in Firestore
     const userDocRef = doc(db, "users", user.uid);
@@ -108,8 +94,10 @@ export async function signUpWithEmail(data: SignUpData) {
       success: true,
       uid: user.uid,
       email: user.email,
-      message:
-        "Account created successfully! A verification email has been sent. Please verify your email before logging in.",
+      emailSent: emailResult.success,
+      message: emailResult.success
+        ? "Account created successfully! A verification email has been sent. Please verify your email before logging in."
+        : "Account created, but we couldn't send the verification email. Log in to resend it.",
     };
   } catch (error: any) {
     console.error("[signupService] Signup error:", error.code, error.message);

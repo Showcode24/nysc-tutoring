@@ -1,147 +1,280 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { applyActionCode, signOut, type User } from "firebase/auth";
+import { AlertCircle, CheckCircle2, Loader2, MailCheck } from "lucide-react";
 import { auth } from "@/app/firebase/firebase";
-import { applyActionCode } from "firebase/auth"; // Required to actually verify the code
 import { syncVerificationToFirestore } from "@/app/firebase/signupService";
+import { sendVerificationEmail } from "@/app/firebase/verificationEmail";
+
+type View =
+  | { kind: "loading" }
+  | { kind: "verified" }
+  | { kind: "pending"; email: string; signedIn: boolean }
+  | { kind: "error"; message: string };
+
+const RESEND_COOLDOWN_S = 60;
 
 export default function VerifyEmailContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const [message, setMessage] = useState("");
-  const [isVerifying, setIsVerifying] = useState(true);
-  const [userEmail, setUserEmail] = useState("");
+  const params = useSearchParams();
+  const fromLearner = params.get("from") === "learner";
+  const loginPath = fromLearner ? "/get-started" : "/login";
+
+  const [view, setView] = useState<View>({ kind: "loading" });
+  const [user, setUser] = useState<User | null>(null);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState<null | "resend" | "check">(null);
+  const [cooldown, setCooldown] = useState(0);
 
   useEffect(() => {
-    const processVerification = async () => {
-      const oobCode = searchParams.get("oobCode");
-      const mode = searchParams.get("mode");
+    if (cooldown <= 0) return;
+    const id = window.setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => window.clearTimeout(id);
+  }, [cooldown]);
 
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const oobCode = params.get("oobCode");
+      const mode = params.get("mode");
       try {
-        // 1. Check if we have a verification code in the URL
+        // Only reached if the Firebase action URL points at this page.
         if (oobCode && mode === "verifyEmail") {
-          // ACTUALLY APPLY THE CODE TO FIREBASE
           await applyActionCode(auth, oobCode);
-          console.log("[Verify] Code applied successfully.");
         }
 
-        // 2. Check current auth state
-        const user = auth.currentUser;
+        // Wait for Firebase to restore any saved session — reading
+        // auth.currentUser straight away is null after a page refresh.
+        await auth.authStateReady();
+        const current = auth.currentUser;
+        if (cancelled) return;
+        setUser(current);
 
-        if (user) {
-          setUserEmail(user.email || "");
-
-          // Force Firebase to refresh the user's data from the server
-          await user.reload();
-          const updatedUser = auth.currentUser;
-
-          if (updatedUser?.emailVerified) {
-            // 3. Sync the "Verified" status to your Firestore users collection
-            await syncVerificationToFirestore(updatedUser.uid);
-
-            setMessage(
-              "Email verified successfully! Redirecting to login...",
-            );
-            setIsVerifying(false);
-            // There is no top-level /dashboard route — tutor and admin
-            // dashboards live at /tutor/dashboard and /admin/dashboard, and
-            // which one a user gets (plus whether they still need to finish
-            // /register) is decided by loginUser()'s state machine. Sending
-            // them through /login lets that logic run instead of guessing.
-            setTimeout(() => router.push("/login"), 2500);
-          } else {
-            // This happens if the user reloads the page without clicking the email link
-            setMessage(
-              "Your email is not yet verified. Please click the link in your inbox.",
-            );
-            setIsVerifying(false);
+        if (current) {
+          await current.reload();
+          if (current.emailVerified) {
+            await syncVerificationToFirestore(current.uid);
+            if (!cancelled) setView({ kind: "verified" });
+            return;
           }
-        } else {
-          // 4. Handle case where user is not logged in on this browser/tab
-          if (oobCode) {
-            setMessage("Email verified! Please log in to continue.");
-          } else {
-            setMessage("No active session found. Please log in.");
-          }
-          setIsVerifying(false);
-          setTimeout(() => router.push("/login"), 3000);
+          if (!cancelled)
+            setView({ kind: "pending", email: current.email ?? "", signedIn: true });
+          return;
         }
+
+        if (oobCode) {
+          setView({ kind: "verified" });
+          return;
+        }
+        setView({ kind: "pending", email: params.get("email") ?? "", signedIn: false });
       } catch (error: any) {
         console.error("[Verify] Error:", error);
-
-        // Handle specific Firebase error for expired/used links
-        if (error.code === "auth/invalid-action-code") {
-          setMessage("This link has expired or has already been used.");
-        } else {
-          setMessage("An error occurred during verification.");
-        }
-        setIsVerifying(false);
+        if (cancelled) return;
+        setView({
+          kind: "error",
+          message:
+            error?.code === "auth/invalid-action-code" ||
+            error?.code === "auth/expired-action-code"
+              ? "This link has expired or has already been used. Log in to get a new one."
+              : "Something went wrong while verifying. Please try again.",
+        });
       }
+    })();
+    return () => {
+      cancelled = true;
     };
+  }, [params]);
 
-    processVerification();
-  }, [router, searchParams]);
+  const resend = useCallback(
+    async (email: string) => {
+      if (!email) {
+        setNotice({ ok: false, text: "Log in first so we know where to send the email." });
+        return;
+      }
+      setBusy("resend");
+      setNotice(null);
+      const result = await sendVerificationEmail(email, {
+        user,
+        returnPath: fromLearner ? "/get-started" : "/login",
+      });
+      setBusy(null);
+      if (result.success) {
+        setCooldown(RESEND_COOLDOWN_S);
+        setNotice({
+          ok: true,
+          text: `Sent! Check ${email} — and your spam or promotions folder.`,
+        });
+      } else {
+        setNotice({
+          ok: false,
+          text: user
+            ? result.message ?? "Couldn't send the email. Please try again."
+            : "Couldn't send the email. Log in and try again from there.",
+        });
+      }
+    },
+    [user, fromLearner],
+  );
+
+  const checkAgain = async () => {
+    if (!user) return;
+    setBusy("check");
+    setNotice(null);
+    try {
+      await user.reload();
+      if (user.emailVerified) {
+        await syncVerificationToFirestore(user.uid);
+        setView({ kind: "verified" });
+      } else {
+        setNotice({
+          ok: false,
+          text: "Not verified yet. Click the link in the email, then try again.",
+        });
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const useAnotherAccount = async () => {
+    await signOut(auth);
+    router.push(loginPath);
+  };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gray-50">
-      <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-100 max-w-md w-full text-center">
-        <h1 className="text-2xl font-bold text-gray-900 mb-6">
-          Email Verification
-        </h1>
+    <main className="flex min-h-dvh items-center justify-center bg-cream px-5 py-16 text-ink">
+      <div className="w-full max-w-md">
+        <Link href="/" className="mb-8 flex justify-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/kopa360-logo.png" alt="Kopa360" className="h-8 w-auto" />
+        </Link>
 
-        {isVerifying ? (
-          <div className="flex flex-col items-center gap-4">
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-green-600"></div>
-            <p className="text-gray-500 font-medium">
-              Processing your request...
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-6">
-            <div
-              className={`p-4 rounded-lg flex flex-col items-center gap-2 ${
-                message.includes("successfully") ||
-                message.includes("verified!")
-                  ? "bg-green-50 text-green-800 border border-green-100"
-                  : "bg-amber-50 text-amber-800 border border-amber-100"
-              }`}
-            >
-              <span className="text-lg font-bold">
-                {message.includes("successfully") ||
-                message.includes("verified!")
-                  ? "✓ Success"
-                  : "⚠ Notice"}
-              </span>
-              <p className="text-sm leading-relaxed">{message}</p>
+        <div className="rounded-3xl border border-line bg-white p-7 text-center shadow-[0_20px_60px_-30px_rgba(20,15,10,0.25)] md:p-8">
+          {view.kind === "loading" && (
+            <div className="flex flex-col items-center gap-4 py-6">
+              <Loader2 className="h-8 w-8 animate-spin text-terracotta" />
+              <p className="text-ink-soft">Checking your verification status…</p>
             </div>
+          )}
 
-            <div className="flex flex-col gap-3">
+          {view.kind === "verified" && (
+            <>
+              <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-terracotta-soft text-terracotta">
+                <CheckCircle2 className="h-7 w-7" />
+              </div>
+              <h1 className="mt-5 font-display text-4xl">Email verified</h1>
+              <p className="mt-3 text-[15px] text-ink-soft">
+                Your account is active. Log in to continue.
+              </p>
               <button
-                onClick={() => router.push("/login")}
-                className="w-full py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-sm"
+                type="button"
+                onClick={() => router.push(loginPath)}
+                className="mt-7 w-full rounded-full bg-ink px-5 py-3 text-sm font-medium text-cream transition hover:bg-terracotta"
               >
-                Go to Login
+                Continue to log in
               </button>
+            </>
+          )}
 
-              {!message.includes("successfully") && (
-                <button
-                  onClick={() => window.location.reload()}
-                  className="text-sm text-gray-500 hover:text-gray-700 underline"
+          {view.kind === "pending" && (
+            <>
+              <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-terracotta-soft text-terracotta">
+                <MailCheck className="h-7 w-7" />
+              </div>
+              <h1 className="mt-5 font-display text-4xl">Verify your email</h1>
+              <p className="mt-3 text-[15px] text-ink-soft">
+                {view.email ? (
+                  <>
+                    We sent a verification link to{" "}
+                    <span className="font-medium text-ink">{view.email}</span>. Click it
+                    to activate your account.
+                  </>
+                ) : (
+                  "Click the link in the verification email we sent to activate your account."
+                )}
+              </p>
+
+              {notice && (
+                <div
+                  className={`mt-5 flex items-start gap-2 rounded-xl border px-4 py-3 text-left text-sm ${
+                    notice.ok
+                      ? "border-terracotta/25 bg-terracotta-soft/60 text-ink"
+                      : "border-destructive/25 bg-destructive/5 text-destructive"
+                  }`}
                 >
-                  Try again
-                </button>
+                  {notice.ok ? (
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-terracotta" />
+                  ) : (
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  )}
+                  {notice.text}
+                </div>
               )}
-            </div>
-          </div>
-        )}
 
-        {userEmail && !message.includes("successfully") && (
-          <p className="text-xs text-gray-400 mt-8 italic">
-            Signed in as: {userEmail}
-          </p>
-        )}
+              <div className="mt-7 flex flex-col gap-3">
+                {view.signedIn && (
+                  <button
+                    type="button"
+                    onClick={checkAgain}
+                    disabled={busy !== null}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-medium text-cream transition hover:bg-terracotta disabled:opacity-60"
+                  >
+                    {busy === "check" && <Loader2 className="h-4 w-4 animate-spin" />}
+                    I&apos;ve verified — continue
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => resend(view.email)}
+                  disabled={busy !== null || cooldown > 0}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-line bg-white px-5 py-3 text-sm font-medium text-ink transition hover:bg-sand/60 disabled:opacity-60"
+                >
+                  {busy === "resend" && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {cooldown > 0
+                    ? `Resend available in ${cooldown}s`
+                    : "Resend verification email"}
+                </button>
+                {view.signedIn ? (
+                  <button
+                    type="button"
+                    onClick={useAnotherAccount}
+                    className="text-sm text-ink-soft underline hover:text-ink"
+                  >
+                    Use a different account
+                  </button>
+                ) : (
+                  <Link
+                    href={loginPath}
+                    className="text-sm text-ink-soft underline hover:text-ink"
+                  >
+                    Already verified? Log in
+                  </Link>
+                )}
+              </div>
+            </>
+          )}
+
+          {view.kind === "error" && (
+            <>
+              <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-destructive/10 text-destructive">
+                <AlertCircle className="h-7 w-7" />
+              </div>
+              <h1 className="mt-5 font-display text-4xl">Link problem</h1>
+              <p className="mt-3 text-[15px] text-ink-soft">{view.message}</p>
+              <button
+                type="button"
+                onClick={() => router.push(loginPath)}
+                className="mt-7 w-full rounded-full bg-ink px-5 py-3 text-sm font-medium text-cream transition hover:bg-terracotta"
+              >
+                Go to log in
+              </button>
+            </>
+          )}
+        </div>
       </div>
-    </div>
+    </main>
   );
 }

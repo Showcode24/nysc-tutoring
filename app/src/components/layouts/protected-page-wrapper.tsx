@@ -3,7 +3,8 @@
 import { useEffect, useState, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
-import { auth } from "@/app/firebase/firebase";
+import { doc, getDoc } from "firebase/firestore";
+import { auth, db } from "@/app/firebase/firebase";
 import { isEmailVerified } from "@/app/firebase/signupService";
 
 interface ProtectedPageWrapperProps {
@@ -42,7 +43,21 @@ export default function ProtectedPageWrapper({
 
         const verified = await isEmailVerified();
         if (!verified) {
-          router.push("/verify-email");
+          router.push(`/verify-email?email=${encodeURIComponent(user.email ?? "")}`);
+          return;
+        }
+
+        // Tutor pages are for tutors who finished registration. Learners
+        // go home; tutors mid-registration go back to /register.
+        const snap = await getDoc(doc(db, "users", user.uid));
+        const data = snap.exists() ? snap.data() : undefined;
+        const role = data?.userType ?? data?.role;
+        if (role === "learner") {
+          router.replace("/");
+          return;
+        }
+        if (role !== "admin" && role !== "super_admin" && !data?.registrationCompleted) {
+          router.replace("/register");
           return;
         }
 

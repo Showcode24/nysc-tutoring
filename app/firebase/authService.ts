@@ -2,6 +2,7 @@ import { signOut } from "firebase/auth";
 import { collection, doc, setDoc, Timestamp, addDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { uploadDocumentFile } from "./uploadService";
+import { sendVerificationEmail } from "./verificationEmail";
 
 // A tutor's availability is a set of open time windows, each attached to
 // either weekdays or weekends (e.g. "Weekdays 3–5pm", "Weekends 10am–1pm")
@@ -170,24 +171,11 @@ export async function resendVerificationEmail(email: string): Promise<{
   success: boolean;
   message: string;
 }> {
-  try {
-    const res = await fetch("/api/send-verification", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
-    });
-
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || "Failed to resend verification email");
-    }
-
-    return { success: true, message: "Verification email sent! Please check your inbox." };
-  } catch (error: any) {
-    console.error("[auth] Resend verification error:", error);
-    return {
-      success: false,
-      message: error.message || "Failed to resend verification email.",
-    };
-  }
+  const result = await sendVerificationEmail(email, { user: auth.currentUser });
+  return result.success
+    ? { success: true, message: "Verification email sent! Please check your inbox." }
+    : {
+        success: false,
+        message: result.message || "Failed to resend verification email.",
+      };
 }

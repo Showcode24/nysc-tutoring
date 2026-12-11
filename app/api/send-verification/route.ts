@@ -15,8 +15,17 @@ if (!admin.apps.length) {
 
 // ─────────────────────────────────────────────────────────────
 //  POST /api/send-verification
-//  Body: { email: string }
+//  Body: { email: string, returnPath?: "/login" | "/get-started" }
 // ─────────────────────────────────────────────────────────────
+
+const RETURN_PATHS = new Set(["/login", "/get-started"]);
+
+// Public base URL for links and the logo. NEXT_PUBLIC_APP_URL wins; without
+// it, use the address this request came in on, so production links never
+// point at localhost.
+function baseUrl(req: NextRequest): string {
+  return (process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin).replace(/\/$/, "");
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -34,7 +43,7 @@ export async function POST(req: NextRequest) {
     }
     const resend = new Resend(process.env.RESEND_API_KEY);
 
-    const { email } = await req.json();
+    const { email, returnPath } = await req.json();
 
     if (!email || typeof email !== "string") {
       return NextResponse.json(
@@ -43,26 +52,60 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (!process.env.RESEND_FROM_EMAIL) {
+      console.error("[send-verification] RESEND_FROM_EMAIL is not configured.");
+      return NextResponse.json(
+        { error: "Email sender address is not configured on the server." },
+        { status: 500 },
+      );
+    }
+
+    // Don't email accounts that are already verified (or don't exist).
+    let alreadyVerified = false;
+    try {
+      alreadyVerified = (await admin.auth().getUserByEmail(email)).emailVerified;
+    } catch (e: any) {
+      if (e?.code === "auth/user-not-found") {
+        return NextResponse.json(
+          { error: "No account found for this email." },
+          { status: 404 },
+        );
+      }
+      throw e;
+    }
+    if (alreadyVerified) {
+      return NextResponse.json({ success: true, alreadyVerified: true });
+    }
+
+    const base = baseUrl(req);
+    const path =
+      typeof returnPath === "string" && RETURN_PATHS.has(returnPath)
+        ? returnPath
+        : "/login";
+
     // 1️⃣ Generate real Firebase verification link
     const verificationLink = await admin
       .auth()
-      .generateEmailVerificationLink(email, {
-        url: `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/login`,
-      });
+      .generateEmailVerificationLink(email, { url: `${base}${path}` });
 
     // 2️⃣ Send via Resend
     const { error } = await resend.emails.send({
       from: `Kopa360 <${process.env.RESEND_FROM_EMAIL}>`,
       to: email,
       subject: "Verify your email address",
-      html: buildEmailHtml(verificationLink),
+      html: buildEmailHtml(verificationLink, base),
     });
 
     if (error) {
       console.error("[send-verification] Resend error:", error);
+      // Resend's message (e.g. "domain is not verified") is safe to return
+      // and is the fastest way to diagnose a misconfigured sender.
       return NextResponse.json(
-        { error: "Failed to send verification email." },
-        { status: 500 },
+        {
+          error: "Failed to send verification email.",
+          detail: `${error.name ?? "error"}: ${error.message ?? ""}`,
+        },
+        { status: 502 },
       );
     }
 
@@ -80,8 +123,8 @@ export async function POST(req: NextRequest) {
 // ─────────────────────────────────────────────────────────────
 //  Email template — green theme + logo space
 // ─────────────────────────────────────────────────────────────
-function buildEmailHtml(verificationLink: string): string {
-  const LOGO_URL = `${process.env.NEXT_PUBLIC_APP_URL}/kopa360-logo.png`;
+function buildEmailHtml(verificationLink: string, base: string): string {
+  const LOGO_URL = `${base}/kopa360-logo.png`;
 
   return `
     <!DOCTYPE html>

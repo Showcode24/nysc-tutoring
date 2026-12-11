@@ -1,7 +1,6 @@
 import {
   registerTutor,
   uploadTutorDocuments,
-  resendVerificationEmail,
   TutoringMode,
   AvailabilitySlot,
 } from "@/app/firebase/authService";
@@ -53,24 +52,9 @@ export async function submitTutorRegistration(
       };
     }
 
-    // Automatically send verification email right after successful registration
-    const verifyResult = await resendVerificationEmail(data.email);
-    if (!verifyResult.success) {
-      console.error(
-        "Verification email failed to send:",
-        verifyResult.message,
-      );
-      // Don't fail the whole registration — the user account already
-      // exists in Firestore at this point. Surface this to the UI so
-      // the user knows to use "resend" if needed.
-      return {
-        success: true,
-        uid: result.uid,
-        message:
-          "Registration successful, but we couldn't send your verification email. Please use the resend option.",
-      };
-    }
-
+    // No verification email here: /register is only reachable after
+    // login has confirmed the email is verified (or via Google, which is
+    // verified by definition), so a second email only confused people.
     return { success: true, uid: result.uid };
   } catch (error) {
     return {

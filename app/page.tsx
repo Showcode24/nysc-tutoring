@@ -179,22 +179,33 @@ function Nav({
         <a href="#tutors" className="hidden text-sm text-ink-soft hover:text-ink md:inline">
           Explore
         </a>
-        <Link href="/tutors" className="hidden text-sm text-ink-soft hover:text-ink lg:inline">
-          For tutors
-        </Link>
 
         <div className="hidden max-w-md flex-1 md:block">
           <SearchBar size="sm" placeholder="Search for a tutor" onSearch={onSearch} />
         </div>
 
-        <div className="ml-auto hidden md:block">{account}</div>
+        <div className="ml-auto hidden items-center gap-3 md:flex">
+          <Link
+            href="/tutors"
+            className="whitespace-nowrap rounded-full border border-line bg-white px-4 py-2 text-sm font-medium text-ink transition hover:border-terracotta/40 hover:text-terracotta"
+          >
+            Become a tutor
+          </Link>
+          {account}
+        </div>
 
+        <Link
+          href="/tutors"
+          className="ml-auto whitespace-nowrap text-sm font-medium text-terracotta md:hidden"
+        >
+          Become a tutor
+        </Link>
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
-          className="ml-auto grid h-10 w-10 place-items-center rounded-full border border-line bg-white text-ink md:hidden"
+          className="grid h-10 w-10 place-items-center rounded-full border border-line bg-white text-ink md:hidden"
         >
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -221,7 +232,10 @@ function Nav({
             How it works
           </a>
           <Link href="/tutors" className="text-sm text-ink">
-            For tutors
+            Become a tutor
+          </Link>
+          <Link href="/login" className="text-sm text-ink">
+            Tutor login
           </Link>
           <div>{account}</div>
         </div>
@@ -575,6 +589,67 @@ function Testimonials() {
   );
 }
 
+/* ---------- Teach on Kopa360 ---------- */
+
+function TeachWithUs() {
+  const perks = [
+    "Set your own rate and schedule",
+    "Teach physically or online",
+    "We bring the students to you",
+  ];
+  return (
+    <section id="teach" className="scroll-mt-20 border-b border-line">
+      <div className="mx-auto max-w-[1360px] px-5 py-16 md:px-8 md:py-24">
+        <div className="relative grid items-center gap-10 overflow-hidden rounded-3xl bg-ink p-7 text-cream md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] md:p-12">
+          <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-terracotta/40 blur-3xl" />
+          <div className="relative">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre">
+              For tutors
+            </span>
+            <h2 className="mt-3 font-display text-4xl leading-[1.05] md:text-5xl">
+              Teach on Kopa360. <span className="italic text-ochre">Get paid</span> for
+              the skills you already have.
+            </h2>
+            <ul className="mt-6 space-y-2 text-cream/80">
+              {perks.map((p) => (
+                <li key={p} className="flex items-center gap-2">
+                  <BadgeCheck className="h-4 w-4 shrink-0 text-ochre" /> {p}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Link
+                href="/signup"
+                className="inline-flex items-center gap-2 rounded-full bg-cream px-6 py-3 text-sm font-medium text-ink transition hover:bg-ochre"
+              >
+                Apply as a tutor <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/tutors"
+                className="inline-flex items-center gap-2 rounded-full border border-cream/25 px-6 py-3 text-sm font-medium text-cream hover:bg-cream/10"
+              >
+                Learn more
+              </Link>
+              <Link href="/login" className="text-sm text-cream/70 underline hover:text-cream">
+                Already a tutor? Log in
+              </Link>
+            </div>
+          </div>
+          <div className="relative hidden aspect-[4/5] overflow-hidden rounded-2xl md:block">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/become-kopa.jpg"
+              alt="A Kopa360 tutor holding notebooks"
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /* ---------- Footer ---------- */
 
 function Footer() {
@@ -668,6 +743,7 @@ export default function Home() {
       <LogoStrip id="workplaces" title="Where our tutors work" items={WORKPLACES} />
       <LogoStrip id="press" title="Featured in the news" items={PRESS} />
       <Testimonials />
+      <TeachWithUs />
       <Footer />
     </main>
   );

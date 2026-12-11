@@ -107,6 +107,7 @@ export default function GetStartedContent() {
   const [error, setError] = useState("");
   const [accountNotFound, setAccountNotFound] = useState(false);
   const [sentTo, setSentTo] = useState("");
+  const [emailFailed, setEmailFailed] = useState(false);
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -148,7 +149,7 @@ export default function GetStartedContent() {
           description: "Please verify your email before continuing.",
           variant: "destructive",
         });
-        router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+        router.push(`/verify-email?email=${encodeURIComponent(email)}&from=learner`);
         return;
       case "PROFILE_MISSING":
       case "PROFILE_INCOMPLETE":
@@ -180,6 +181,7 @@ export default function GetStartedContent() {
       setError(result.message);
       return;
     }
+    setEmailFailed(result.emailSent === false);
     setSentTo(email);
   };
 
@@ -243,11 +245,24 @@ export default function GetStartedContent() {
                 <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-terracotta-soft text-terracotta">
                   <MailCheck className="h-7 w-7" />
                 </div>
-                <h1 className="mt-5 font-display text-4xl">Check your email</h1>
+                <h1 className="mt-5 font-display text-4xl">
+                  {emailFailed ? "Account created" : "Check your email"}
+                </h1>
                 <p className="mt-3 text-[15px] text-ink-soft">
-                  We sent a verification link to{" "}
-                  <span className="font-medium text-ink">{sentTo}</span>. Click
-                  it to activate your account, then log in.
+                  {emailFailed ? (
+                    <>
+                      We couldn&apos;t send the verification email to{" "}
+                      <span className="font-medium text-ink">{sentTo}</span> just now.
+                      Log in and you&apos;ll be able to resend it.
+                    </>
+                  ) : (
+                    <>
+                      We sent a verification link to{" "}
+                      <span className="font-medium text-ink">{sentTo}</span>. Click it
+                      to activate your account, then log in. Check your spam folder
+                      too.
+                    </>
+                  )}
                 </p>
                 <button
                   type="button"
@@ -260,7 +275,7 @@ export default function GetStartedContent() {
                   Go to login <ArrowRight className="h-3.5 w-3.5" />
                 </button>
                 <Link
-                  href={`/verify-email?email=${encodeURIComponent(sentTo)}`}
+                  href={`/verify-email?email=${encodeURIComponent(sentTo)}&from=learner`}
                   className="mt-4 inline-block text-sm text-terracotta hover:underline"
                 >
                   Didn&apos;t get it? Resend the email
