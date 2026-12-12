@@ -84,9 +84,24 @@ export async function POST(req: NextRequest) {
         : "/login";
 
     // 1️⃣ Generate real Firebase verification link
-    const verificationLink = await admin
-      .auth()
-      .generateEmailVerificationLink(email, { url: `${base}${path}` });
+    // The continue URL's domain must be in Firebase Auth → Settings →
+    // Authorized domains. If it isn't, still send a working link — just
+    // without the redirect back to the site afterwards.
+    let verificationLink: string;
+    try {
+      verificationLink = await admin
+        .auth()
+        .generateEmailVerificationLink(email, { url: `${base}${path}` });
+    } catch (e: any) {
+      const unauthorized =
+        e?.code === "auth/unauthorized-continue-uri" ||
+        /not allowlisted/i.test(e?.message ?? "");
+      if (!unauthorized) throw e;
+      console.error(
+        `[send-verification] ${new URL(base).hostname} is not an authorized domain in Firebase Auth; sending link without continue URL.`,
+      );
+      verificationLink = await admin.auth().generateEmailVerificationLink(email);
+    }
 
     // 2️⃣ Send via Resend
     const { error } = await resend.emails.send({
