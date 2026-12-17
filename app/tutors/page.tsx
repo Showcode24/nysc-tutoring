@@ -37,9 +37,8 @@ import { getAuthStatus } from "@/lib/getAuthStatus";
 // `import img from "/file.jpg"` pattern used in the original).
 // Place these files at: public/hero-tutor.jpg, public/become-kopa.jpg,
 // public/kopa-1.jpg, public/kopa-2.jpg, public/kopa-3.jpg, public/kopa-4.jpg
-const heroImg = "/hero-tutor.jpg";
-const becomeImg =
-  "https://images.unsplash.com/photo-1694175271713-a6e2cc378980?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTR8fGJsYWNrJTIwc3R1ZGVudHxlbnwwfHwwfHx8MA%3D%3D";
+const heroImg = "/posters/bridge-the-gap.jpg";
+const becomeImg = "/posters/ladder-to-success.jpg";
 const kopa1 =
   "https://img.magnific.com/free-photo/confident-business-woman-portrait-smiling-face_53876-137693.jpg?semt=ais_hybrid&w=740&q=80";
 const kopa2 =
@@ -323,22 +322,15 @@ function Hero() {
           <div className="relative aspect-[4/5] overflow-hidden rounded-3xl border border-line bg-sand">
             <img
               src={heroImg}
-              alt="A Kopa360 tutor helping a young student with schoolwork in Benin City"
-              width={1200}
-              height={1400}
+              alt="Kopa360: we bridge the gap. Corpers crossing to life-changing opportunities"
+              width={867}
+              height={1080}
               className="h-full w-full object-cover"
             />
-            <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-ink/40 to-transparent" />
-            <div className="absolute left-4 top-4">
-              <Pill tone="terracotta">
-                <span className="h-1.5 w-1.5 rounded-full bg-terracotta" /> Live
-                in Benin City
-              </Pill>
-            </div>
           </div>
 
           {/* Floating rating card */}
-          <div className="absolute -left-3 bottom-8 hidden w-[240px] rotate-[-3deg] rounded-2xl border border-line bg-white p-4 shadow-xl md:block">
+          <div className="absolute -left-3 -bottom-12 hidden w-[240px] rotate-[-3deg] rounded-2xl border border-line bg-white p-4 shadow-xl md:block">
             <div className="flex items-center gap-3">
               <img
                 src={kopa3}
@@ -361,7 +353,7 @@ function Hero() {
           </div>
 
           {/* Floating stat card */}
-          <div className="absolute -right-2 -top-4 hidden w-[200px] rotate-[4deg] rounded-2xl border border-line bg-ink p-4 text-cream shadow-xl md:block">
+          <div className="absolute -right-2 -bottom-14 hidden w-[200px] rotate-[4deg] rounded-2xl border border-line bg-ink p-4 text-cream shadow-xl md:block">
             <div className="text-[11px] uppercase tracking-[0.18em] text-cream/60">
               Grade lift · Term 1
             </div>
@@ -1076,14 +1068,14 @@ function BecomeAKopa() {
           <div className="relative aspect-[4/5] overflow-hidden rounded-3xl border border-line bg-sand">
             <img
               src={becomeImg}
-              alt="A Kopa360 tutor holding notebooks"
+              alt="Kopa360: the ladder to success has no elevator"
               loading="lazy"
-              width={1000}
-              height={1200}
+              width={867}
+              height={1080}
               className="h-full w-full object-cover"
             />
           </div>
-          <div className="absolute -right-3 bottom-8 hidden w-[220px] rotate-[3deg] rounded-2xl border border-line bg-white p-4 shadow-xl md:block">
+          <div className="absolute -right-3 -bottom-12 hidden w-[220px] rotate-[3deg] rounded-2xl border border-line bg-white p-4 shadow-xl md:block">
             <div className="text-[11px] uppercase tracking-[0.18em] text-ink-soft">
               This month
             </div>
