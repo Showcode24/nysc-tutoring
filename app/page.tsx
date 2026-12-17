@@ -638,8 +638,8 @@ function TeachWithUs() {
           <div className="relative hidden aspect-[4/5] overflow-hidden rounded-2xl md:block">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/become-kopa.jpg"
-              alt="A Kopa360 tutor holding notebooks"
+              src="/posters/bridge-the-gap.jpg"
+              alt="Kopa360: we bridge the gap. Corpers crossing to life-changing opportunities"
               loading="lazy"
               className="h-full w-full object-cover"
             />

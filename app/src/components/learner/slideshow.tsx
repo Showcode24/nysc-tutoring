@@ -2,7 +2,14 @@
 
 import { useEffect, useState } from "react";
 
-export type Slide = { src: string; alt: string; caption?: string; sub?: string };
+export type Slide = {
+  src: string;
+  alt: string;
+  caption?: string;
+  sub?: string;
+  /** "contain" shows the whole image (for posters with text in them) over a blurred copy of itself. */
+  fit?: "cover" | "contain";
+};
 
 /**
  * Auto-advancing crossfade slideshow. Pauses on hover/focus and when the
@@ -51,17 +58,29 @@ export function Slideshow({
           }`}
           aria-hidden={i !== index}
         >
+          {s.fit === "contain" && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={s.src}
+              alt=""
+              aria-hidden
+              className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl brightness-75"
+              loading={i === 0 ? "eager" : "lazy"}
+            />
+          )}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={s.src}
             alt={s.alt}
-            className="h-full w-full object-cover"
+            className={`relative h-full w-full ${s.fit === "contain" ? "object-contain" : "object-cover"}`}
             loading={i === 0 ? "eager" : "lazy"}
           />
         </div>
       ))}
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-ink/70 via-ink/20 to-transparent" />
+      {slides[index]?.caption && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-ink/70 via-ink/20 to-transparent" />
+      )}
 
       {slides[index]?.caption && (
         <div className="absolute inset-x-0 bottom-0 p-5 pb-12 text-cream md:p-6 md:pb-14">
@@ -94,33 +113,28 @@ export function Slideshow({
 
 export const TUTOR_SLIDES: Slide[] = [
   {
-    src: "/kopa-1.jpg",
-    alt: "Smiling Kopa360 tutor",
-    caption: "Academic tutors",
-    sub: "Maths, sciences, English & exam prep",
+    src: "/posters/genius-gets-stuck.jpg",
+    alt: "Kopa360: even a genius gets stuck sometimes. We're here for you. Sign up at kopa360.com/signup",
+    fit: "contain",
   },
   {
-    src: "/kopa-2.jpg",
-    alt: "Kopa360 tutor portrait",
-    caption: "Technology & digital skills",
-    sub: "Coding, design and data for young minds",
+    src: "/posters/switch-on.jpg",
+    alt: "Kopa360: switch on a better future for your kids",
+    fit: "contain",
   },
   {
-    src: "/kopa-3.jpg",
-    alt: "Kopa360 tutor portrait",
-    caption: "Creative skills",
-    sub: "Public speaking, art, music and writing",
+    src: "/posters/dont-settle.jpg",
+    alt: "Kopa360: don't settle for average. Three children in capes cheering",
+    fit: "contain",
   },
   {
-    src: "/kopa-4.jpg",
-    alt: "Kopa360 tutor portrait",
-    caption: "Vocational & hands-on",
-    sub: "Practical skills taught by experts",
+    src: "/posters/limit-is-mindset.jpg",
+    alt: "Kopa360: your limit is your mindset. A boy dressed as a pilot holding a toy plane",
+    fit: "contain",
   },
   {
-    src: "/hero-tutor.jpg",
-    alt: "A Kopa360 tutor helping a young student with schoolwork",
-    caption: "Physical or virtual",
-    sub: "Learn at home or online — your choice",
+    src: "/posters/ladder-to-success.jpg",
+    alt: "Kopa360: the ladder to success has no elevator",
+    fit: "contain",
   },
 ];
